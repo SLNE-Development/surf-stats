@@ -1,6 +1,4 @@
 import dev.slne.surf.api.gradle.util.registerRequired
-import dev.slne.surf.api.gradle.util.registerSoft
-import net.minecrell.pluginyml.paper.PaperPluginDescription
 
 plugins {
     id("dev.slne.surf.api.gradle.paper-plugin")
@@ -13,12 +11,7 @@ surfPaperPluginApi {
     foliaSupported(true)
 
     serverDependencies {
-        registerSoft(
-            "surf-player-paper",
-            joinClassPath = true,
-            loadOrder = PaperPluginDescription.RelativeLoadOrder.BEFORE
-        )
-
+        // surf-core-paper (clans, server names) is registered by withCorePaper().
         registerRequired("surf-rabbitmq-paper")
     }
 
