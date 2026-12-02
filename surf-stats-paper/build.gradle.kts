@@ -11,13 +11,12 @@ surfPaperPluginApi {
     foliaSupported(true)
 
     serverDependencies {
-        // surf-core-paper (clans, server names) is registered by withCorePaper().
+        registerRequired("surf-core-paper")
         registerRequired("surf-rabbitmq-paper")
     }
-
-    withCorePaper()
 }
 
 dependencies {
     api(projects.surfStatsCore.surfStatsCoreClient)
+    compileOnly(libs.surf.core.api.paper)
 }

@@ -5,16 +5,15 @@ plugins {
     id("dev.slne.surf.microservice")
 }
 
-surfCoreApi {
-    withCoreCommon()
-}
-
 surfMicroservice {
     withRabbitModule(RabbitModule.CLIENT_API)
 }
 
 dependencies {
     api(projects.surfStatsCore.surfStatsCoreCommon)
+
+    compileOnly(libs.surf.core.api.common)
+    testImplementation(libs.surf.core.api.common)
 
     // The `dev.slne.surf.api.gradle.core` convention plugin puts surf-api-core on
     // `compileOnly` only, so it never reaches the test classpath. Tests need it for
