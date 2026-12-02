@@ -1,0 +1,16 @@
+# Texts of surf-stats (namespace "stats"), rendered through surf-core's SurfTranslationsApi.
+
+# /stats optout: menu
+stats.optout.title: 'Statistics'
+stats.optout.playtime.name: '<bold><smallcaps>Playtime statistics</smallcaps></bold>'
+stats.optout.playtime.description-label: '<var><smallcaps>Description:</smallcaps></var>'
+stats.optout.playtime.description-line-1: 'Decides whether your playtime is visible'
+stats.optout.playtime.description-line-2: 'on the statistics website.'
+stats.optout.playtime.status-label: '<var><smallcaps>Status:</smallcaps></var>'
+stats.optout.playtime.status-enabled: '<spacer>-</spacer> <success><smallcaps>Enabled</smallcaps></success>'
+stats.optout.playtime.status-disabled: '<spacer>-</spacer> <error><smallcaps>Disabled</smallcaps></error>'
+stats.optout.playtime.click: ' <var><smallcaps>Click to change this setting.</smallcaps></var>'
+
+# /stats optout: chat after toggling
+stats.optout.playtime.enabled: '<success-prefix/><success>You have now </success><var>enabled</var><success> the statistics for your playtime.</success>'
+stats.optout.playtime.disabled: '<success-prefix/><success>You have now </success><var>disabled</var><success> the statistics for your playtime.</success>'

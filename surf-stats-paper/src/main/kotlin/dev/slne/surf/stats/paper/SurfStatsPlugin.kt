@@ -8,6 +8,7 @@ import dev.slne.surf.api.paper.inventory.framework.viewFrame
 import dev.slne.surf.api.paper.nms.NmsUseWithCaution
 import dev.slne.surf.api.paper.nms.bridges.SurfPaperNmsPlayerBridge
 import dev.slne.surf.core.api.SurfCoreApi
+import dev.slne.surf.core.api.i18n.TranslationRegistration
 import dev.slne.surf.stats.api.SurfStatsApi
 import dev.slne.surf.stats.core.client.json.AdvancementsFileService
 import dev.slne.surf.stats.core.client.json.StatsFileService
@@ -36,8 +37,18 @@ class SurfStatsPlugin : SuspendingJavaPlugin() {
     private var diffSaveJob: Job? = null
 
     override suspend fun onLoadAsync() {
+        registerTranslations()
         statsInstance.onLoad()
         viewFrame.with(statsOptOutView)
+    }
+
+    private fun registerTranslations() {
+        when (val result = SurfCoreApi.registerTranslations(TRANSLATION_NAMESPACE, javaClass.classLoader)) {
+            is TranslationRegistration.Registered ->
+                result.warnings.forEach { log.atWarning().log("Translation problem: %s", it) }
+
+            else -> log.atSevere().log("Translations of %s not registered: %s", TRANSLATION_NAMESPACE, result)
+        }
     }
 
     override suspend fun onEnableAsync() {
@@ -166,6 +177,8 @@ class SurfStatsPlugin : SuspendingJavaPlugin() {
 
     companion object {
         private val SAVE_INTERVAL = 5.minutes
+
+        private const val TRANSLATION_NAMESPACE = "stats"
 
         private const val STATS_ACCESSOR = "getStats"
         private const val ADVANCEMENTS_ACCESSOR = "getAdvancements"
