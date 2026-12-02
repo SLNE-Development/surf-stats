@@ -1,16 +1,14 @@
 package dev.slne.surf.stats.paper.menu
 
 import com.github.shynixn.mccoroutine.folia.launch
-import dev.slne.surf.api.core.font.toSmallCaps
 import dev.slne.surf.api.core.messages.adventure.playSound
-import dev.slne.surf.api.core.messages.adventure.sendText
-import dev.slne.surf.api.core.messages.builder.SurfComponentBuilder
 import dev.slne.surf.api.paper.builder.buildItem
 import dev.slne.surf.api.paper.builder.buildLore
 import dev.slne.surf.api.paper.builder.displayName
 import dev.slne.surf.api.paper.inventory.framework.dsl.layout
 import dev.slne.surf.api.paper.inventory.framework.dsl.layoutSlot
 import dev.slne.surf.api.paper.inventory.framework.dsl.onItemClick
+import dev.slne.surf.api.paper.inventory.framework.modifyConfig
 import dev.slne.surf.api.paper.inventory.framework.view.*
 import dev.slne.surf.api.paper.inventory.framework.view.container.dsl.blockRow
 import dev.slne.surf.api.paper.inventory.framework.view.settings.ViewRows
@@ -18,17 +16,21 @@ import dev.slne.surf.api.paper.inventory.framework.view.state.get
 import dev.slne.surf.api.paper.inventory.framework.view.state.initialState
 import dev.slne.surf.api.paper.inventory.framework.view.state.mutableState
 import dev.slne.surf.api.paper.inventory.framework.view.state.set
+import dev.slne.surf.core.api.SurfCoreApi
+import dev.slne.surf.core.api.i18n.SurfTranslationsApi
 import dev.slne.surf.stats.api.model.OptOutType
 import dev.slne.surf.stats.core.client.service.OptOutStatisticService
 import dev.slne.surf.stats.paper.plugin
+import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Material
 import org.bukkit.Sound
 import org.bukkit.entity.Player
 
 const val CATEGORY_NAME_CUSTOM = "minecraft:custom"
 const val STAT_NAME_PLAYTIME = "minecraft:play_time"
+
+private val LOCAL_COLOR = TextColor.color(0x00d492)
 
 val statsOptOutView = surfView("optout") {
     val playtimeOptOutStateHolder = mutableState(false)
@@ -53,6 +55,13 @@ val statsOptOutView = surfView("optout") {
         }
     }
 
+    onOpen {
+        val title = SurfCoreApi.translate(player, "stats.optout.title")
+        modifyConfig {
+            title(title)
+        }
+    }
+
     onFirstRender {
         val initialState = initialStateHolder[this]
         playtimeOptOutStateHolder[this] = initialState
@@ -61,7 +70,10 @@ val statsOptOutView = surfView("optout") {
             updateOnClick()
 
             onRender {
-                it.item = playtimeToggleItem(playtimeOptOutStateHolder[it])
+                it.item = playtimeToggleItem(
+                    playtimeOptOutStateHolder[it],
+                    SurfCoreApi.language(it.player)
+                )
             }
 
             onItemClick {
@@ -71,12 +83,10 @@ val statsOptOutView = surfView("optout") {
 
                 player.playClickSound()
 
-                player.sendText {
-                    appendSuccessPrefix()
-                    success("Du hast die Statistiken für deine Spielzeit nun ")
-                    variableValue(if (newState) "aktiviert" else "deaktiviert")
-                    success(".")
-                }
+                SurfCoreApi.sendTranslated(
+                    player,
+                    if (newState) "stats.optout.playtime.enabled" else "stats.optout.playtime.disabled"
+                )
             }
         }
     }
@@ -101,40 +111,22 @@ val statsOptOutView = surfView("optout") {
     }
 }
 
-private fun playtimeToggleItem(currentState: Boolean) = buildItem(Material.CLOCK) {
-    displayName {
-        localColored("Spielzeit-Statistik".toSmallCaps(), TextDecoration.BOLD)
-    }
+private fun playtimeToggleItem(currentState: Boolean, language: String) = buildItem(Material.CLOCK) {
+    fun text(key: String): Component =
+        SurfTranslationsApi.translate(language, "stats.optout.playtime.$key").colorIfAbsent(LOCAL_COLOR)
+
+    displayName(text("name"))
 
     buildLore {
         emptyLine()
-        line {
-            variableValue("Beschreibung:".toSmallCaps())
-        }
-        line {
-            localColored("Legt fest, ob deine Spielzeit auf der")
-        }
-        line {
-            localColored("Statistik-Webseite einsehbar ist.")
-        }
+        +text("description-label")
+        +text("description-line-1")
+        +text("description-line-2")
         emptyLine()
-        line {
-            variableValue("Status:".toSmallCaps())
-        }
-        line {
-            spacer("-")
-            appendSpace()
-            if (currentState) {
-                success("Aktiviert".toSmallCaps())
-            } else {
-                error("Deaktiviert".toSmallCaps())
-            }
-        }
+        +text("status-label")
+        +text(if (currentState) "status-enabled" else "status-disabled")
         emptyLine()
-        line {
-            appendSpace()
-            variableValue("Klicke, um die Einstellung zu ändern.".toSmallCaps())
-        }
+        +text("click")
     }
 }
 
@@ -143,6 +135,3 @@ private fun Player.playClickSound() {
         type(Sound.UI_BUTTON_CLICK)
     }
 }
-
-private fun SurfComponentBuilder.localColored(text: String, vararg decoration: TextDecoration) =
-    text(text, TextColor.color(0x00d492), *decoration)
