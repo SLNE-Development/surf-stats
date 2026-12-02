@@ -18,8 +18,8 @@ A Paper plugin + standalone microservice that captures Minecraft per-player stat
 - Paper 1.21+ (Folia is supported)
 - Java 21+
 - [`surf-rabbitmq-paper`](https://reposilite.slne.dev) — required
-- [`surf-player-paper`](https://reposilite.slne.dev) — soft dependency (used to attribute diff entries to clans)
-- `surf-api-paper` and `surf-core-paper` (transitive)
+- `surf-core-paper` 3.0.0+ — required (also attributes diff entries to clans)
+- `surf-api-paper` (transitive)
 
 ### Microservice
 - Java 21+
