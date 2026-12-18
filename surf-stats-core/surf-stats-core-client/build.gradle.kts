@@ -23,6 +23,8 @@ dependencies {
 
     testImplementation("com.google.flogger:flogger:0.9")
     testRuntimeOnly("com.google.flogger:flogger-system-backend:0.9")
+    // surf-api logs through slf4j; java.util.logging lets tests check the log level.
+    testRuntimeOnly("org.slf4j:slf4j-jdk14:2.0.19")
 
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotlinx.serialization.json)
@@ -33,4 +35,6 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // Gradle's own slf4j provider would otherwise win inside the test JVM.
+    systemProperty("slf4j.provider", "org.slf4j.jul.JULServiceProvider")
 }
