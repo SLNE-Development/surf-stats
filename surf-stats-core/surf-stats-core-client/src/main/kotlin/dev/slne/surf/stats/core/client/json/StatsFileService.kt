@@ -19,7 +19,9 @@ interface StatsFileService {
      * Reads statistics from a player's JSON file.
      *
      * @param playerUuid The player's UUID
-     * @return Result containing PlayerStats on success, or failure with exception
+     * @return Result containing PlayerStats on success, or failure with exception. A file that
+     *   stays empty or cut off is a failure with [IncompleteStatsFileException], not empty stats,
+     *   so that callers skip the save.
      */
     suspend fun loadStatistics(playerUuid: UUID): Result<PlayerStats>
 
