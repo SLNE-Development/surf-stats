@@ -16,4 +16,11 @@ surfMicroservice {
 
 dependencies {
     api(projects.surfStatsCore.surfStatsCoreCommon)
+
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.test {
+    useJUnitPlatform()
 }

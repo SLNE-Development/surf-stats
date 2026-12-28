@@ -80,7 +80,7 @@ All async work uses Folia-compatible coroutines (`mccoroutine-folia`) and a plug
 There are two parallel persistence paths:
 
 - **`PlayerStatsTable`** (`player_stats`) — UPSERTed on `(player_uuid, category, key, server_name)`. The `value` column always reflects the current absolute value (written by `saveStats`); the `last_diff_value` column tracks the per-tuple baseline used for diff computation (written by `saveDiffStats`).
-- **`PlayerStatsHistoryTable`** (`player_stats_history`) — append-only INSERTs of deltas with `created_at` timestamp and optional `clan_uuid`. Suitable for time-series analysis. Deltas are computed server-side: `delta = entry.value - last_diff_value`. Only rows with `delta > 0` are inserted; the baseline is always advanced to the new value.
+- **`PlayerStatsHistoryTable`** (`player_stats_history`) — append-only INSERTs of deltas with `created_at` timestamp and optional `clan_uuid`. Suitable for time-series analysis. Deltas are computed server-side: `delta = entry.value - last_diff_value`. Only rows with `delta > 0` are inserted; the baseline follows every change, including a decrease. Both paths write only rows that are missing or differ from the sent value.
 
 ## API Usage
 

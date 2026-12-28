@@ -4,16 +4,17 @@ import dev.slne.surf.api.core.messages.adventure.key
 import dev.slne.surf.api.core.serializer.adventure.key.SerializableKey
 import dev.slne.surf.api.core.serializer.java.uuid.SerializableUUID
 import dev.slne.surf.api.core.util.logger
+import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.Column
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.ResultRow
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.and
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.eq
-import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.core.inList
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.*
 import dev.slne.surf.database.libs.org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
 import dev.slne.surf.stats.api.model.OptOutInfo
 import dev.slne.surf.stats.api.model.OptOutType
 import dev.slne.surf.stats.api.model.PlayerStats
 import dev.slne.surf.stats.api.model.PlayerStatsBatch
+import dev.slne.surf.stats.api.model.StatEntry
 import dev.slne.surf.stats.core.common.mapping.optOutStatisticMapping
 import dev.slne.surf.stats.microservice.db.StatsDatabaseService.saveBatch
 import dev.slne.surf.stats.microservice.db.tables.*
@@ -88,11 +89,31 @@ object StatsDatabaseService {
         return copy(stats = PlayerStats(stats.playerUuid, stats.serverName, filteredStats))
     }
 
+    private suspend fun <T : Long?> getStoredValues(
+        batch: PlayerStatsBatch,
+        column: Column<T>,
+    ): Map<StatId, T> {
+        return suspendTransaction {
+            PlayerStatsTable
+                .select(PlayerStatsTable.categoryName, PlayerStatsTable.statKeyName, column)
+                .where {
+                    (PlayerStatsTable.playerUuid eq batch.playerUuid) and
+                            (PlayerStatsTable.serverName eq batch.serverName)
+                }
+                .map { row ->
+                    val id = row[PlayerStatsTable.categoryName] to row[PlayerStatsTable.statKeyName]
+                    id to row[column]
+                }
+                .toList()
+                .toMap()
+        }
+    }
+
     private suspend fun ensureDimensions(
-        stats: PlayerStats,
+        entries: List<StatEntry>,
     ) = suspendTransaction {
-        val categories = stats.map { it.category }.toSet()
-        val keys = stats.map { it.key }.toSet()
+        val categories = entries.map { it.category }.toSet()
+        val keys = entries.map { it.key }.toSet()
 
         StatCategoriesTable.batchInsert(
             data = categories,
@@ -128,10 +149,13 @@ object StatsDatabaseService {
         if (filtered.stats.isEmpty()) return
 
         suspendTransaction {
-            ensureDimensions(filtered.stats)
+            val storedValues = getStoredValues(filtered, PlayerStatsTable.value)
+            val changed = entriesToWrite(filtered.stats.stats, storedValues)
+
+            ensureDimensions(entriesWithoutRow(changed, storedValues))
 
             PlayerStatsTable.batchUpsert(
-                data = filtered.stats,
+                data = changed,
                 shouldReturnGeneratedValues = false,
                 onUpdateExclude = listOf(PlayerStatsTable.lastDiffValue)
             ) { entry ->
@@ -154,11 +178,12 @@ object StatsDatabaseService {
      *
      * - `delta = entry.value - baseline` (baseline defaults to 0 for first-time tuples).
      * - `delta > 0`: append a row to [PlayerStatsHistoryTable] with `value = delta`.
-     * - `delta == 0`: no history row; baseline still upserted (no-op).
+     * - `delta == 0`: no history row.
      * - `delta < 0`: log a warning, no history row, baseline still upserted so future
      *   calls work against the new lower baseline.
      *
-     * The baseline upsert sets `last_diff_value = entry.value`. On a row that
+     * The baseline upsert sets `last_diff_value = entry.value` where the row is missing or its
+     * baseline is `null` or differs; other entries are not written. On a row that
      * already exists, only `last_diff_value` is updated — `value` is never touched
      * here (that path is owned by [saveBatch]). On insert, `value = entry.value`
      * is used as a placeholder so the row is valid; [saveBatch] will overwrite
@@ -176,25 +201,10 @@ object StatsDatabaseService {
         }
 
         suspendTransaction {
-            ensureDimensions(stats)
+            val baselines = getStoredValues(filtered, PlayerStatsTable.lastDiffValue)
+            val changed = entriesToWrite(stats.stats, baselines)
 
-            val categories = stats.map { it.category }.toSet().toList()
-            val keys = stats.map { it.key }.toSet().toList()
-
-            val baselines: Map<Pair<SerializableKey, SerializableKey>, Long> = PlayerStatsTable
-                .selectAll()
-                .where {
-                    (PlayerStatsTable.playerUuid eq filtered.playerUuid) and
-                            (PlayerStatsTable.serverName eq filtered.serverName) and
-                            (PlayerStatsTable.categoryName inList categories) and
-                            (PlayerStatsTable.statKeyName inList keys)
-                }
-                .toList()
-                .associate { row ->
-                    val cat = row[PlayerStatsTable.categoryName]
-                    val statKey = row[PlayerStatsTable.statKeyName]
-                    (cat to statKey) to (row[PlayerStatsTable.lastDiffValue] ?: 0L)
-                }
+            ensureDimensions(entriesWithoutRow(changed, baselines))
 
             val deltas = stats.map { entry ->
                 val baseline = baselines[entry.category to entry.key] ?: 0L
@@ -214,7 +224,6 @@ object StatsDatabaseService {
                 DeltaRow(
                     category = entry.category,
                     statKey = entry.key,
-                    absoluteValue = entry.value,
                     delta = delta
                 )
             }
@@ -235,16 +244,16 @@ object StatsDatabaseService {
             }
 
             PlayerStatsTable.batchUpsert(
-                data = deltas,
+                data = changed,
                 shouldReturnGeneratedValues = false,
                 onUpdateExclude = listOf(PlayerStatsTable.value)
-            ) { row ->
+            ) { entry ->
                 this[PlayerStatsTable.playerUuid] = filtered.playerUuid
-                this[PlayerStatsTable.categoryName] = row.category
-                this[PlayerStatsTable.statKeyName] = row.statKey
-                this[PlayerStatsTable.value] = row.absoluteValue
+                this[PlayerStatsTable.categoryName] = entry.category
+                this[PlayerStatsTable.statKeyName] = entry.key
+                this[PlayerStatsTable.value] = entry.value
                 this[PlayerStatsTable.serverName] = filtered.serverName
-                this[PlayerStatsTable.lastDiffValue] = row.absoluteValue
+                this[PlayerStatsTable.lastDiffValue] = entry.value
             }
         }
     }
@@ -252,7 +261,6 @@ object StatsDatabaseService {
     private data class DeltaRow(
         val category: SerializableKey,
         val statKey: SerializableKey,
-        val absoluteValue: Long,
         val delta: Long
     )
 
